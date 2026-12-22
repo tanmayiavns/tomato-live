@@ -1,4 +1,4 @@
-import Fastify from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import jwt from '@fastify/jwt';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
@@ -8,8 +8,7 @@ import { registerErrors } from './errors.js';
 import { evalRoutes } from './eval.js';
 import { db, redis } from './store.js';
 
-export async function buildApp() {
-  const app = Fastify({ logger: true });
+export async function buildApp(app: FastifyInstance) {
   registerErrors(app);
   await app.register(jwt, { secret: config.jwtSecret, sign: { expiresIn: '12h' } });
   await app.register(swagger, { openapi: {
