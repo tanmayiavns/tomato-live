@@ -1,4 +1,4 @@
-import { buildApp } from './app.js';
+import { buildApp } from './buildApp.js';
 import { config } from './config.js';
 
 const app = await buildApp();

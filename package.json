@@ -6,8 +6,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "tsx watch --env-file=.env src/server.ts",
-    "start": "tsx src/server.ts",
+    "dev": "tsx watch --env-file=.env src/local.ts",
+    "start": "tsx src/local.ts",
     "migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
     "typecheck": "tsc --noEmit"
   },
