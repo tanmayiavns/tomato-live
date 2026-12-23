@@ -19,6 +19,7 @@
     "@fastify/swagger-ui": "^6.1.5",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "@vercel/queue": "^0.12.1",
     "fastify": "^5.12.10",
     "ioredis": "^6.2.0",
     "pg": "^8.23.1",

@@ -14,8 +14,8 @@ export interface Actors {
   customers: { id: string; token: string }[];
 }
 
-export async function makeActors(app: FastifyInstance, riders = 1, restaurants = 1, customers = 2): Promise<Actors> {
-  const res = await app.inject({ method: 'POST', url: '/api/eval/actors', payload: { riders, restaurants, customers, near: { lat: 17.24, lng: 78.43 }, rider_capacity: 2 } });
+export async function makeActors(app: FastifyInstance, riders = 1, restaurants = 1, customers = 2, near = { lat: 17.24, lng: 78.43 }, capacity = 2): Promise<Actors> {
+  const res = await app.inject({ method: 'POST', url: '/api/eval/actors', payload: { riders, restaurants, customers, near, rider_capacity: capacity } });
   return res.json();
 }
 
@@ -46,3 +46,35 @@ export async function sendWebhook(app: FastifyInstance, event: unknown, opts: { 
 
 export const paymentEvent = (orderId: string, amount: number, id: string = randomUUID()) =>
   ({ id, type: 'payment.succeeded', data: { order_id: orderId, amount } });
+
+// ---- dispatch helpers ----
+/** A random spot on Earth, so tests never share riders with each other. */
+export const randomNear = () => ({ lat: Math.random() * 100 - 50, lng: Math.random() * 340 - 170 });
+
+export const ping = (app: FastifyInstance, rider: { id: string; token: string }, lat: number, lng: number) =>
+  app.inject({ method: 'POST', url: `/api/riders/${rider.id}/location`, headers: auth(rider.token), payload: { lat, lng } });
+
+export async function restaurantPoint(id: string) {
+  const { db } = await import('../src/store.js');
+  const { rows } = await db.query('SELECT lat, lng FROM restaurants WHERE user_id = $1', [id]);
+  return rows[0] as { lat: number; lng: number };
+}
+
+/** Place, pay, accept and mark READY. */
+export async function readyOrder(app: FastifyInstance, a: Actors, customer = 0) {
+  const res = await app.inject({ method: 'POST', url: '/api/orders', headers: { ...auth(a.customers[customer].token), 'idempotency-key': randomUUID() }, payload: orderBody(a.restaurants[0].id) });
+  const order = res.json();
+  await sendWebhook(app, paymentEvent(order.id, ORDER_TOTAL));
+  const status = (s: string) => app.inject({ method: 'POST', url: `/api/orders/${order.id}/status`, headers: auth(a.restaurants[0].token), payload: { status: s } });
+  await status('ACCEPTED');
+  await status('READY');
+  return order as { id: string };
+}
+
+export async function offersOf(app: FastifyInstance, rider: { id: string; token: string }) {
+  const res = await app.inject({ method: 'GET', url: `/api/riders/${rider.id}/offers`, headers: auth(rider.token) });
+  return res.json().offers as { offer_id: string; order_id: string }[];
+}
+
+export const accept = (app: FastifyInstance, rider: { id: string; token: string }, offerId: string) =>
+  app.inject({ method: 'POST', url: `/api/riders/${rider.id}/offers/${offerId}/accept`, headers: auth(rider.token) });

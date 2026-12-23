@@ -53,3 +53,16 @@ Transitions: PLACED to ACCEPTED (restaurant, only after payment) to READY (resta
 - `POST /api/payments/webhook`: header `X-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>`. Bad or stale signature: 401. Repeated event id: 200, nothing changes. Wrong amount: 400.
 - Admin user: set `ADMIN_EMAIL` and `ADMIN_PASSWORD`, then run `npm run seed:admin`.
 - Tests: copy `.env.example` to `.env`, run `npm run migrate`, then `npm test`.
+
+## Day 3: rider locations and dispatch
+- `POST /api/riders/:id/location` `{lat, lng}` (rider token). Stored in Redis only (GEO set + last-seen sorted set). A rider silent for 60 s is offline and is never offered orders.
+- `GET /api/riders/:id/offers` lists open offers. `POST /api/riders/:id/offers/:offerId/accept` takes one.
+- When an order becomes READY, a `dispatch` job is queued. The consumer offers it to the nearest online rider within 5 km who has a free slot. The offer lasts 30 s. A second queued job expires it and offers the order to the next rider.
+- Queue: Vercel Queues in production (`api/queue/dispatch.ts`, trigger in `vercel.json`), in-process timers locally, a manual queue in tests.
+- No double assignment: every path locks the order row first. One partial unique index allows one pending offer per order. A rider slot is reserved with `UPDATE riders SET load = load + 1 WHERE load < capacity`, backed by a CHECK constraint.
+- A late accept returns 409 `OFFER_EXPIRED`. Accept and expiry cannot both win, because they lock the same order row.
+- Safety net: `POST /api/internal/sweep` (admin token, or `CRON_SECRET`) re-runs anything a lost message left behind.
+- Settings (optional env vars): `OFFER_TTL_SECONDS` (30), `DISPATCH_RADIUS_KM` (5), `OFFLINE_SECONDS` (60), `CRON_SECRET`.
+
+### Running the tests safely
+Tests create real orders and riders. Do not run them against the database that graders will use. Create a second Neon database (for example `tomato_test`), run `npm run migrate` with its URL, and put it in `.env` as `TEST_DATABASE_URL=...`. Tests use it automatically. Orders unassigned for more than 30 minutes (`ORDER_MAX_WAIT_MINUTES`) are no longer retried.

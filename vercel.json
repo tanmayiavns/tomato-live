@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/queue/dispatch.ts": {
+      "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "dispatch" }]
+    }
+  }
+}
