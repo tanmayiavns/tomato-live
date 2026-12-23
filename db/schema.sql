@@ -55,3 +55,6 @@ CREATE TABLE IF NOT EXISTS webhook_events (
   id text PRIMARY KEY,
   received_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS lat double precision;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS lng double precision;

@@ -4,15 +4,30 @@ import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import { authRoutes } from './auth.js';
 import { config } from './config.js';
-import { registerErrors } from './errors.js';
+import { AppError, registerErrors } from './errors.js';
 import { evalRoutes } from './eval.js';
+import { orderRoutes } from './orders.js';
+import { paymentRoutes } from './payments.js';
 import { db, redis } from './store.js';
 
+declare module 'fastify' {
+  interface FastifyRequest { rawBody?: string }
+}
+
 export async function buildApp(app: FastifyInstance) {
+  // keep the raw JSON text: the payment webhook signature is computed over it
   registerErrors(app);
+  // keep the exact request bytes: the payment webhook signature is computed over them
+  app.removeContentTypeParser('application/json');
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (req, body, done) => {
+    req.rawBody = body as string;
+    if (!body) return done(null, {});
+    try { done(null, JSON.parse(body as string)); } catch { done(new AppError(400, 'INVALID_JSON', 'Body is not valid JSON'), undefined); }
+  });
+
   await app.register(jwt, { secret: config.jwtSecret, sign: { expiresIn: '12h' } });
   await app.register(swagger, { openapi: {
-    info: { title: 'Tomato Live', version: '0.1.0' },
+    info: { title: 'Tomato Live', version: '0.2.0' },
     components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } } },
   } });
   await app.register(swaggerUi, { routePrefix: '/docs' });
@@ -22,6 +37,8 @@ export async function buildApp(app: FastifyInstance) {
     return { status: 'ok' };
   });
   await app.register(authRoutes);
+  await app.register(orderRoutes);
+  await app.register(paymentRoutes);
   if (config.evalHooks) await app.register(evalRoutes);
   return app;
 }

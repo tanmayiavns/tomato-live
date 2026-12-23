@@ -9,7 +9,9 @@
     "dev": "tsx watch --env-file=.env src/local.ts",
     "start": "tsx src/local.ts",
     "migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "seed:admin": "tsx --env-file-if-exists=.env scripts/seed-admin.ts"
   },
   "dependencies": {
     "@fastify/jwt": "^10.2.9",
@@ -25,5 +27,8 @@
   },
   "overrides": {
     "content-disposition": "1.0.0"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
   }
 }

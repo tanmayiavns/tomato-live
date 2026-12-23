@@ -26,3 +26,30 @@ npm run migrate
 npm run dev
 ```
 API docs: http://localhost:3000/docs
+
+## Admin login
+Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`, then run `npm run seed:admin`. Log in with `POST /api/auth/login`.
+
+## Tests
+Tests use the database in `.env` and create their own throwaway users, restaurants and orders, so point `.env` at a local or test database.
+```
+npm test
+```
+
+## Orders and payments (Day 2)
+| Route | Who | Notes |
+| --- | --- | --- |
+| `POST /api/orders` | customer | Body: `restaurant_id`, `items` [{name, price, quantity}], `delivery` {lat, lng}. Send an `Idempotency-Key` header. The total is computed by the server. |
+| `GET /api/orders/:id` | owner, assigned rider, admin | |
+| `POST /api/orders/:id/status` | by transition | Body: `{"status": "ACCEPTED"}`. Illegal moves return 409, wrong role 403. |
+| `POST /api/payments/webhook` | payment provider | Signed with `X-Signature: t=<unix>,v1=<hmac>`. A repeated event id returns 200 with `duplicate: true`. |
+
+Transitions: PLACED to ACCEPTED (restaurant, only after payment) to READY (restaurant) to PICKED_UP (assigned rider) to DELIVERED (assigned rider). Cancellation: customer while PLACED; restaurant while PLACED, ACCEPTED or READY; admin any time before pickup.
+
+## Day 2: orders, state machine, payments
+- `POST /api/orders` (customer, `Idempotency-Key` header): body `{restaurant_id, items:[{name, price, quantity}], delivery:{lat,lng}}`. The total is computed on the server. Without `delivery`, the customer's saved location is used.
+- `POST /api/orders/:id/status` body `{status}`. Legal moves: PLACED→ACCEPTED→READY→PICKED_UP→DELIVERED. ACCEPTED needs a successful payment.
+- Cancel: customer while PLACED; restaurant or admin while PLACED, ACCEPTED or READY.
+- `POST /api/payments/webhook`: header `X-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>`. Bad or stale signature: 401. Repeated event id: 200, nothing changes. Wrong amount: 400.
+- Admin user: set `ADMIN_EMAIL` and `ADMIN_PASSWORD`, then run `npm run seed:admin`.
+- Tests: copy `.env.example` to `.env`, run `npm run migrate`, then `npm test`.

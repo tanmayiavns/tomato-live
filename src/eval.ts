@@ -30,6 +30,10 @@ export async function evalRoutes(app: FastifyInstance) {
         await c.query('INSERT INTO riders (user_id, capacity) VALUES ($1, $2)', [r.id, capacity]);
         riderPoints.push({ id: r.id, ...jitter() });
       }
+      for (const cu of out.customers) {
+        const p = jitter();
+        await c.query('UPDATE users SET lat = $2, lng = $3 WHERE id = $1', [cu.id, p.lat, p.lng]);
+      }
       for (const r of out.restaurants) {
         const p = jitter();
         await c.query('INSERT INTO restaurants (user_id, lat, lng) VALUES ($1, $2, $3)', [r.id, p.lat, p.lng]);
