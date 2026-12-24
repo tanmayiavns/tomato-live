@@ -9,6 +9,9 @@ import { evalRoutes } from './eval.js';
 import { orderRoutes } from './orders.js';
 import { paymentRoutes } from './payments.js';
 import { riderRoutes } from './riders.js';
+import { delayRoutes } from './delays.js';
+import { supportRoutes } from './support.js';
+import { trackingRoutes } from './tracking.js';
 import { db, redis } from './store.js';
 
 declare module 'fastify' {
@@ -28,7 +31,7 @@ export async function buildApp(app: FastifyInstance) {
 
   await app.register(jwt, { secret: config.jwtSecret, sign: { expiresIn: '12h' } });
   await app.register(swagger, { openapi: {
-    info: { title: 'Tomato Live', version: '0.3.0' },
+    info: { title: 'Tomato Live', version: '0.4.0' },
     components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } } },
   } });
   await app.register(swaggerUi, { routePrefix: '/docs' });
@@ -41,6 +44,9 @@ export async function buildApp(app: FastifyInstance) {
   await app.register(orderRoutes);
   await app.register(paymentRoutes);
   await app.register(riderRoutes);
+  await app.register(trackingRoutes);
+  await app.register(delayRoutes);
+  await app.register(supportRoutes);
   if (config.evalHooks) await app.register(evalRoutes);
   return app;
 }

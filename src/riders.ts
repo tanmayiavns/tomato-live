@@ -3,6 +3,7 @@ import { requireRole } from './auth.js';
 import { GEO_KEY, SEEN_KEY, sweep } from './dispatch.js';
 import { AppError } from './errors.js';
 import { orderJson } from './orders.js';
+import { markCarrying, publishOrderEvent, riderOrdersKey } from './events.js';
 import { enqueue } from './queue.js';
 import { db, redis, tx } from './store.js';
 
@@ -23,9 +24,18 @@ export async function riderRoutes(app: FastifyInstance) {
     if (req.params.id !== req.user.sub) throw new AppError(403, 'FORBIDDEN', 'You can only update your own location');
     const { lat, lng } = req.body;
     const ts = Date.now();
-    const res = await redis.pipeline().geoadd(GEO_KEY, lng, lat, req.params.id).zadd(SEEN_KEY, ts, req.params.id).exec();
+    const res = await redis.pipeline()
+      .geoadd(GEO_KEY, lng, lat, req.params.id)
+      .zadd(SEEN_KEY, ts, req.params.id)
+      .smembers(riderOrdersKey(req.params.id)) // orders this rider is carrying: their customers are watching
+      .exec();
     const failed = res?.find(([err]) => err);
     if (failed) throw failed[0];
+    const carrying = (res?.[2]?.[1] as string[] | undefined) ?? [];
+    if (carrying.length) {
+      const msg = { type: 'location', rider_id: req.params.id, lat, lng, ts };
+      await Promise.all(carrying.map((orderId) => publishOrderEvent(orderId, msg))).catch((e) => req.log.error(e));
+    }
     return { ok: true, ts };
   });
 
@@ -89,6 +99,12 @@ export async function riderRoutes(app: FastifyInstance) {
       throw new AppError(409, 'OFFER_EXPIRED', 'This offer expired and the order was offered to another rider');
     }
     if (out.kind === 'unavailable') throw new AppError(409, 'OFFER_NOT_AVAILABLE', 'This order is no longer available');
+    try {
+      await markCarrying(riderId, orderId);
+      await publishOrderEvent(orderId, { type: 'rider_assigned', rider_id: riderId });
+    } catch (err) {
+      req.log.error(err, 'could not publish assignment');
+    }
     return { offer_id: req.params.offerId, order_id: orderId, status: 'ACCEPTED', order: orderJson(out.order) };
   });
 

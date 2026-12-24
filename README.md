@@ -66,3 +66,28 @@ Transitions: PLACED to ACCEPTED (restaurant, only after payment) to READY (resta
 
 ### Running the tests safely
 Tests create real orders and riders. Do not run them against the database that graders will use. Create a second Neon database (for example `tomato_test`), run `npm run migrate` with its URL, and put it in `.env` as `TEST_DATABASE_URL=...`. Tests use it automatically. Orders unassigned for more than 30 minutes (`ORDER_MAX_WAIT_MINUTES`) are no longer retried.
+
+## Day 4: live tracking, ETA, AI support
+### Tracking: `GET /api/orders/:id/track` (Server-Sent Events)
+Auth: `Authorization: Bearer <jwt>` or `?token=<jwt>` (browsers' EventSource cannot set headers). Allowed: the order's customer, restaurant, assigned rider, and admins.
+Every message is `data: <json>` with a `type` field:
+| type | when | fields |
+| --- | --- | --- |
+| `snapshot` | first message | `order {id, status, payment_status, total, rider_id}`, `rider {id, lat, lng, updated_at}` or null, `eta_seconds`, `eta_at` |
+| `status` | the order changes status | `status`, `rider_id`, `eta_seconds`, `eta_at` |
+| `rider_assigned` | a rider accepts | `rider_id`, `eta_seconds` |
+| `location` | the assigned rider pings (every 5 s) | `rider_id`, `lat`, `lng`, `ts`, `eta_seconds` |
+| `eta` | after each location | `eta_seconds`, `eta_at` |
+| `reconnect` | after about 280 s | reconnect to continue (a new snapshot follows) |
+The stream closes after DELIVERED or CANCELLED. A `: ping` comment is sent every 15 s.
+ETA: straight-line distance x 1.3 at 20 km/h. Before pickup it adds the ride to the restaurant, 2 minutes for pickup, and kitchen time (15 min after acceptance, counting down).
+Events travel over Redis pub/sub, so any server instance can serve any stream.
+
+### AI support: `POST /api/support/ask`
+Body `{question, order_id?}` (customer, or admin with an `order_id`). The assistant can only call three read-only tools, scoped to the caller: `list_my_orders`, `get_order`, `get_delay_analysis`.
+- With `ANTHROPIC_API_KEY` set, a Claude model decides which tools to call. The answer is discarded and replaced with fixed wording if the model looked nothing up, or cites an order id it never saw, or the model call fails.
+- Without a key, the same tools run and the answer uses fixed wording built from the live data. The response says which one was used in `mode` (`llm` or `rules`).
+- An order that does not exist, or belongs to someone else, gets "I can't find that order". Nothing about it is revealed.
+
+### Delay reasons for ops: `GET /api/ops/delays` (admin)
+Each active order gets one reason code: `ON_TIME`, `AWAITING_PAYMENT`, `RESTAURANT_NOT_ACCEPTING`, `KITCHEN_SLOW`, `NO_RIDER_AVAILABLE`, `OFFERS_NOT_ACCEPTED`, `RIDER_OFFLINE`, `RIDER_SLOW_TO_RESTAURANT`, `SLOW_DELIVERY`, `OVER_SLA`, with evidence and a timeline. The response also counts orders per reason.

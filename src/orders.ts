@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { requireRole, type Role } from './auth.js';
 import { AppError } from './errors.js';
+import { publishOrderEvent, unmarkCarrying } from './events.js';
 import { enqueue } from './queue.js';
 import { db, tx } from './store.js';
 
@@ -208,6 +209,12 @@ export async function orderRoutes(app: FastifyInstance) {
       if (to === 'CANCELLED' || to === 'DELIVERED') await enqueue({ type: 'drain' });
     } catch (err) {
       req.log.error(err, 'could not enqueue follow-up job');
+    }
+    try {
+      if ((to === 'CANCELLED' || to === 'DELIVERED') && order.rider_id) await unmarkCarrying(order.rider_id, order.id);
+      await publishOrderEvent(order.id, { type: 'status', status: to, rider_id: order.rider_id });
+    } catch (err) {
+      req.log.error(err, 'could not publish order event');
     }
     return orderJson(order);
   });

@@ -78,3 +78,48 @@ export async function offersOf(app: FastifyInstance, rider: { id: string; token:
 
 export const accept = (app: FastifyInstance, rider: { id: string; token: string }, offerId: string) =>
   app.inject({ method: 'POST', url: `/api/riders/${rider.id}/offers/${offerId}/accept`, headers: auth(rider.token) });
+
+export async function makeAdmin(app: FastifyInstance) {
+  const { db } = await import('../src/store.js');
+  const { rows } = await db.query("INSERT INTO users (role) VALUES ('admin') RETURNING id");
+  return { id: rows[0].id as string, token: app.jwt.sign({ sub: rows[0].id, role: 'admin' }) };
+}
+
+/** Open an SSE stream and collect its `data:` messages. */
+export async function openStream(url: string, headers: Record<string, string> = {}) {
+  const ctrl = new AbortController();
+  const res = await fetch(url, { headers, signal: ctrl.signal });
+  const events: any[] = [];
+  const state = { ended: false };
+  if (res.status !== 200 || !res.body) { state.ended = true; return { res, events, state, waitFor: async () => { throw new Error('no stream'); }, close: () => ctrl.abort() }; }
+  (async () => {
+    const reader = res.body!.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i: number;
+        while ((i = buf.indexOf('\n\n')) >= 0) {
+          const chunk = buf.slice(0, i);
+          buf = buf.slice(i + 2);
+          const line = chunk.split('\n').find((l) => l.startsWith('data: '));
+          if (line) events.push(JSON.parse(line.slice(6)));
+        }
+      }
+    } catch { /* aborted */ }
+    state.ended = true;
+  })();
+  const waitFor = async (pred: (e: any) => boolean, from = 0, ms = 8000) => {
+    const start = Date.now();
+    for (;;) {
+      const hit = events.slice(from).find(pred);
+      if (hit) return hit;
+      if (state.ended || Date.now() - start > ms) throw new Error(`stream event not seen; got ${JSON.stringify(events.slice(from).map((e) => e.type))}`);
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  };
+  return { res, events, state, waitFor, close: () => ctrl.abort() };
+}
