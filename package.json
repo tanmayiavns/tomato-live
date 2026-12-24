@@ -11,7 +11,8 @@
     "migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "seed:admin": "tsx --env-file-if-exists=.env scripts/seed-admin.ts"
+    "seed:admin": "tsx --env-file-if-exists=.env scripts/seed-admin.ts",
+    "simulate": "tsx scripts/simulate.ts"
   },
   "dependencies": {
     "@fastify/jwt": "^10.2.9",
@@ -19,6 +20,7 @@
     "@fastify/swagger-ui": "^6.1.5",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "@vercel/functions": "^4.0.8",
     "@vercel/queue": "^0.12.1",
     "fastify": "^5.12.10",
     "ioredis": "^6.2.0",

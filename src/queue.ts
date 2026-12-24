@@ -17,8 +17,16 @@ export const manualQueue: { job: Job; at: number }[] = [];
 export async function enqueue(job: Job, delaySeconds = 0): Promise<void> {
   const delay = Math.max(0, Math.ceil(delaySeconds));
   if (mode === 'vercel') {
-    const { send } = await import('@vercel/queue');
-    await send(TOPIC, job, { delaySeconds: delay });
+    try {
+      const { send } = await import('@vercel/queue');
+      await send(TOPIC, job, { delaySeconds: delay });
+    } catch (err) {
+      // fallback: keep the work alive after the response is sent instead of losing the job
+      console.error('Vercel Queues send failed, running the job in the background:', (err as Error).message);
+      const { waitUntil } = await import('@vercel/functions');
+      waitUntil(new Promise<void>((resolve) => setTimeout(resolve, Math.min(delay, 20) * 1000))
+        .then(() => handler?.(job)).catch((e) => console.error('fallback job failed', job, e)));
+    }
   } else if (mode === 'manual') {
     manualQueue.push({ job, at: Date.now() + delay * 1000 });
   } else {

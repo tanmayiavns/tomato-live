@@ -8,6 +8,7 @@ import { AppError, registerErrors } from './errors.js';
 import { evalRoutes } from './eval.js';
 import { orderRoutes } from './orders.js';
 import { paymentRoutes } from './payments.js';
+import { registerRateLimit } from './ratelimit.js';
 import { riderRoutes } from './riders.js';
 import { delayRoutes } from './delays.js';
 import { supportRoutes } from './support.js';
@@ -30,8 +31,9 @@ export async function buildApp(app: FastifyInstance) {
   });
 
   await app.register(jwt, { secret: config.jwtSecret, sign: { expiresIn: '12h' } });
+  registerRateLimit(app);
   await app.register(swagger, { openapi: {
-    info: { title: 'Tomato Live', version: '0.4.0' },
+    info: { title: 'Tomato Live', version: '1.0.0' },
     components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } } },
   } });
   await app.register(swaggerUi, { routePrefix: '/docs' });
