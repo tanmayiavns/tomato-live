@@ -124,7 +124,8 @@ Admin user: set `ADMIN_EMAIL` and `ADMIN_PASSWORD`, then `npm run seed:admin`.
 2. Create a Neon database (use the **pooled** connection string) and an Upstash Redis (the `rediss://` URL), in a region near your Vercel functions.
 3. Run `npm run migrate` once with `DATABASE_URL` set.
 4. Add the environment variables above in Vercel and deploy. `vercel.json` registers the queue consumer `api/queue/dispatch.ts` on the `dispatch` topic.
-5. Check `/health` (`{"status":"ok"}`), then run `npm run simulate -- --base https://<your-app>.vercel.app --riders 5 --orders 5 --window 10` as a live check.
+5. `vercel.json` pins the functions to Singapore (`sin1`), next to the databases. Keep Neon, Upstash and the functions in the same region; across oceans every query costs hundreds of milliseconds.
+6. Check `/health` (`{"status":"ok"}`), then run `npm run simulate -- --base https://<your-app>.vercel.app --riders 5 --orders 5 --window 10` as a live check.
 
 ## Simulator (`npm run simulate`)
 Creates riders and restaurants through the eval hook, then runs the whole life of every order with moving riders that ping every 5 s, poll offers, accept, pick up and deliver (5% of offers are ignored, so expiry and re-offering are exercised). It reports, and exits non-zero on: orders given to more than one rider, riders over capacity, and disagreement with the server. It also prints latencies per endpoint and follows the first three orders' live streams.

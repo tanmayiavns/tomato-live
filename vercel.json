@@ -1,5 +1,6 @@
 {
   "framework": null,
+  "regions": ["sin1"],
   "rewrites": [{ "source": "/(.*)", "destination": "/api" }],
   "functions": {
     "api/queue/dispatch.ts": {
