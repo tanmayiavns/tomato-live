@@ -120,7 +120,7 @@ Local Postgres and Redis: `docker compose up -d`.
 Admin user: set `ADMIN_EMAIL` and `ADMIN_PASSWORD`, then `npm run seed:admin`.
 
 ## Deploy to Vercel (Neon + Upstash)
-1. Push to GitHub and import the repo in Vercel (framework preset Fastify, nothing else to change).
+1. Push to GitHub and import the repo in Vercel. `vercel.json` sets the framework to none: `api/index.ts` is the app, `api/queue/dispatch.ts` is the queue consumer, and a rewrite sends every other path to the app.
 2. Create a Neon database (use the **pooled** connection string) and an Upstash Redis (the `rediss://` URL), in a region near your Vercel functions.
 3. Run `npm run migrate` once with `DATABASE_URL` set.
 4. Add the environment variables above in Vercel and deploy. `vercel.json` registers the queue consumer `api/queue/dispatch.ts` on the `dispatch` topic.

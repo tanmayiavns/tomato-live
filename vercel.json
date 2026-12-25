@@ -1,4 +1,6 @@
 {
+  "framework": null,
+  "rewrites": [{ "source": "/(.*)", "destination": "/api" }],
   "functions": {
     "api/queue/dispatch.ts": {
       "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "dispatch" }]
