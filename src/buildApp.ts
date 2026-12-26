@@ -37,7 +37,7 @@ export async function buildApp(app: FastifyInstance) {
     components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } } },
   } });
   await app.register(swaggerUi, { routePrefix: '/docs' });
-
+  app.get('/', { schema: { hide: true } }, async () => ({ name: 'Tomato Live API', docs: '/docs', health: '/health' }));
   app.get('/health', async () => {
     await Promise.all([db.query('SELECT 1'), redis.ping()]);
     return { status: 'ok' };

@@ -128,7 +128,8 @@ Admin user: set `ADMIN_EMAIL` and `ADMIN_PASSWORD`, then `npm run seed:admin`.
 6. Check `/health` (`{"status":"ok"}`), then run `npm run simulate -- --base https://<your-app>.vercel.app --riders 5 --orders 5 --window 10` as a live check.
 
 ## Simulator (`npm run simulate`)
-Creates riders and restaurants through the eval hook, then runs the whole life of every order with moving riders that ping every 5 s, poll offers, accept, pick up and deliver (5% of offers are ignored, so expiry and re-offering are exercised). It reports, and exits non-zero on: orders given to more than one rider, riders over capacity, and disagreement with the server. It also prints latencies per endpoint and follows the first three orders' live streams.
+Options: `--riders --orders --window --capacity --poll` (seconds between a rider's offer checks, default 2) `--connections` (default 48) `--flaky 0.1` (drop 10% of requests on the client to prove the retries work).
+Creates riders and restaurants through the eval hook, then runs the whole life of every order with moving riders that ping every 5 s, poll offers, accept, pick up and deliver (5% of offers are ignored, so expiry and re-offering are exercised). Requests that fail on the network are retried with backoff (order creation and payments are safe to retry because of the idempotency key and event id). Network failures are counted separately from server errors, so a bad connection cannot be mistaken for a server bug. It reports, and exits non-zero on: orders given to more than one rider, riders over capacity, and disagreement with the server. It also prints latencies per endpoint and follows the first three orders' live streams.
 Locally: 100 riders and 300 orders in 60 s, every order delivered, zero double assignments, zero capacity violations.
 
 ## Tests
